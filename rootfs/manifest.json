@@ -1,0 +1,7 @@
+{
+  "/etc/motd": "AOS RAMFS ready\\n",
+  "/home/readme": "type help for commands\\n",
+  "/bin/hello": "hello from user program\\n",
+  "/bin/echo": "echo user program\\n",
+  "/usr/demo/info": "three-level directory path demo\\n"
+}

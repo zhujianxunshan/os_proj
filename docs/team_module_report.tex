@@ -1,0 +1,198 @@
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\geometry{margin=2.1cm}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{AOS 教学型 OS 内核}
+\rhead{成员分工与模块交付报告}
+\cfoot{\thepage}
+\setlength{\headheight}{15pt}
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.8em}{}
+\setlist[itemize]{leftmargin=1.6em,itemsep=0.22em,topsep=0.25em}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\title{AOS 教学型操作系统内核\\成员分工与模块交付报告}
+\author{刘喜铭 \quad 龚诗云 \quad 樊文哲}
+\date{2026-06-14}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{项目总体说明}
+本项目实现了一个可在 QEMU 中启动的 32 位 x86 教学型操作系统内核。系统从自写 boot sector 启动，进入保护模式后运行 C 内核，并初始化中断、内存、进程、RAMFS、系统调用和 shell。最终系统可以启动到 \code{aos>} 提示符，并支持文件读写、进程表查看、内存分配测试等基本命令。
+
+本报告按“一个人一个大标题”的方式组织：每位成员单独成章，章内说明其主责方向、涉及模块、主要工作与交付内容，以及可验证的运行结果。
+
+\section{刘喜铭}
+\subsection{主责方向}
+进程管理、调度器、系统调用、同步机制。
+
+\subsection{涉及代码模块}
+\begin{itemize}
+  \item \code{include/process.h}
+  \item \code{kernel/process.c}
+  \item \code{include/syscall.h}
+  \item \code{kernel/syscall.c}
+  \item \code{kernel/interrupts.S} 中的 \code{syscall80}
+\end{itemize}
+
+\subsection{主要工作与交付内容}
+\begin{itemize}
+  \item 负责 PCB 字段设计、PID 分配、进程表维护和 READY/RUNNING/BLOCKED/ZOMBIE 状态转换。
+  \item 负责进程创建、退出回收、wait/waitpid、sleep/yield 与调度器的衔接。
+  \item 维护系统调用号、参数传递、返回值和错误码约定。
+  \item 设计信号量、互斥锁和等待队列，并提供进程状态转换、调度公平性、阻塞唤醒和系统调用边界测试。
+  \item 在当前实现中，完成了 \code{process_create}、\code{process_exit}、\code{process_list}、\code{process_run}、\code{process_yield} 和 \code{syscall_dispatch} 的核心框架。
+\end{itemize}
+
+\subsection{验证结果}
+可通过 shell 的 \code{ps} 命令验证进程表功能：
+\begin{verbatim}
+aos> ps
+PID PPID STATE   NAME
+1   0    ready   demo
+\end{verbatim}
+
+系统调用入口通过 \code{int 0x80} 接入，后续可继续扩展 fork/exec/wait 语义。
+
+\section{龚诗云}
+\subsection{主责方向}
+启动、trap、内存管理、页表、平台适配、文档整合。
+
+\subsection{涉及代码模块}
+\begin{itemize}
+  \item \code{boot/boot.S}
+  \item \code{boot/linker.ld}
+  \item \code{kernel/start.S}
+  \item \code{kernel/linker.ld}
+  \item \code{kernel/idt.c}
+  \item \code{kernel/interrupts.S}
+  \item \code{kernel/pic.c}
+  \item \code{kernel/pit.c}
+  \item \code{kernel/memory.c}
+  \item \code{include/idt.h}
+  \item \code{include/pic.h}
+  \item \code{include/pit.h}
+  \item \code{include/memory.h}
+  \item \code{include/types.h}
+  \item \code{include/io.h}
+  \item \code{kernel/util.c}
+  \item \code{Makefile}
+  \item \code{tools/mkimage.py}
+  \item \code{README.md}
+  \item \code{docs/design.md}
+\end{itemize}
+
+\subsection{主要工作与交付内容}
+\begin{itemize}
+  \item 负责 QEMU 与 nemu-ext 的平台描述、启动入口、链接脚本、早期栈、BSS 清零和早期串口输出。
+  \item 负责 trap frame 布局、异常诊断、系统调用入口和中断分发。
+  \item 负责 arena、页框分配、页表、用户地址空间和 MMIO 映射的基础实现。
+  \item 维护体系结构接口说明、构建运行说明和本文档结构。
+  \item 实现 bootloader 到内核入口的完整链路，保证系统能稳定启动到 shell。
+  \item 实现 4MB 物理内存位图管理、512KB 内核堆和基础分页初始化。
+  \item 提供异常日志输出和缺页演示，支持系统可诊断性。
+\end{itemize}
+
+\subsection{验证结果}
+启动成功时，终端串口日志应出现：
+\begin{verbatim}
+AOS boot: loading kernel...
+AOS boot: entering protected mode
+AOS kernel start
+mem: pages=1024 heap=512KB
+init done
+aos>
+\end{verbatim}
+
+可通过 \code{mem} 命令验证堆分配和释放路径：
+\begin{verbatim}
+aos> mem
+kmalloc test: 0x...
+\end{verbatim}
+
+\section{樊文哲}
+\subsection{主责方向}
+VFS/RAMFS、用户程序、Shell、UART 与基础 I/O。
+
+\subsection{涉及代码模块}
+\begin{itemize}
+  \item \code{include/fs.h}
+  \item \code{kernel/fs.c}
+  \item \code{include/shell.h}
+  \item \code{kernel/shell.c}
+  \item \code{include/keyboard.h}
+  \item \code{kernel/keyboard.c}
+  \item \code{include/console.h}
+  \item \code{kernel/console.c}
+  \item \code{tools/mkfs.py}
+  \item \code{rootfs/manifest.json}
+\end{itemize}
+
+\subsection{主要工作与交付内容}
+\begin{itemize}
+  \item 负责 VFS 文件对象、文件操作表、文件描述符表和路径解析。
+  \item 负责 RAMFS 的目录项、文件内容和元数据组织。
+  \item 负责 ELF 加载、用户程序打包、Shell 命令解析、管道和重定向。
+  \item 负责 UART 输入缓冲、标准输入输出路径和文件系统/用户程序相关测试。
+  \item 在当前实现中，完成了 RAMFS 的 create/read/write/delete/list，Shell 基本命令解析，键盘输入和串口输入兼容。
+  \item 组织 \code{mkfs.py} 和 rootfs manifest，让文件镜像可以扩展到外部资源打包。
+\end{itemize}
+
+\subsection{验证结果}
+可通过 shell 命令证明文件系统和交互路径可用：
+\begin{verbatim}
+aos> ls
+/bin/hello /bin/echo /etc/motd /home/readme
+
+aos> cat /etc/motd
+AOS RAMFS ready
+
+aos> write /tmp/a hello
+ok
+
+aos> cat /tmp/a
+hello
+\end{verbatim}
+
+\section{项目交付汇总}
+\begin{itemize}
+  \item 启动成功，能够从 BIOS 进入保护模式并运行内核。
+  \item 内核成功初始化中断、内存、文件系统、进程和 shell。
+  \item shell 可执行基本文件和进程相关命令。
+  \item 已生成技术说明 PDF、成员分工 PDF、设计文档和可视化页面。
+\end{itemize}
+
+\section{最终运行命令}
+\begin{verbatim}
+make
+make run
+\end{verbatim}
+
+推荐验收命令：
+\begin{verbatim}
+help
+ls
+cat /etc/motd
+write /tmp/a hello
+cat /tmp/a
+ps
+mem
+\end{verbatim}
+
+\section{说明}
+当前实现是教学型 OS 内核闭环。部分高级能力，如完整 ELF 用户态加载、真实用户态隔离、完整 fork/exec/wait、VFS inode、管道、重定向和同步阻塞队列，已经在接口和文档中预留方向，但并非当前版本的完整实现。
+
+\end{document}

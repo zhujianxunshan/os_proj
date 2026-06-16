@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AOS 六大模块验收可视化</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --ink: #132033;
+      --muted: #5f6f84;
+      --line: #d7dfeb;
+      --blue: #285bb8;
+      --green: #0b745f;
+      --red: #b43b52;
+      --amber: #93610d;
+      --violet: #5947ad;
+      --cyan: #0a7288;
+      --code: #0f1722;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    header {
+      background: #101722;
+      color: #fff;
+      border-bottom: 1px solid #26364c;
+    }
+
+    .wrap {
+      width: min(1220px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr 430px;
+      gap: 28px;
+      align-items: center;
+      min-height: 290px;
+      padding: 34px 0 30px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 50px;
+      line-height: 1.05;
+    }
+
+    .hero p {
+      max-width: 760px;
+      margin: 0;
+      color: #d8e4f2;
+      font-size: 18px;
+      line-height: 1.65;
+    }
+
+    .terminal {
+      margin: 0;
+      min-height: 210px;
+      padding: 14px;
+      border-radius: 7px;
+      background: #080d14;
+      color: #d9f2e6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow: auto;
+    }
+
+    .terminal-card {
+      border: 1px solid #32445d;
+      border-radius: 8px;
+      padding: 16px;
+      background: #151f2d;
+    }
+
+    .terminal-card h2 {
+      color: #fff;
+      margin: 0 0 10px;
+      font-size: 17px;
+    }
+
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav-inner {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      overflow-x: auto;
+      padding: 10px 0;
+    }
+
+    button, input {
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    button {
+      padding: 0 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    input {
+      width: 120px;
+      padding: 0 10px;
+    }
+
+    button.primary, button.active {
+      color: #fff;
+      background: var(--blue);
+      border-color: var(--blue);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 18px;
+      padding: 24px 0 48px;
+    }
+
+    aside, section {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    aside {
+      align-self: start;
+      position: sticky;
+      top: 66px;
+      padding: 14px;
+    }
+
+    .module-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .module-btn {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 10px;
+      align-items: center;
+      min-height: 58px;
+      text-align: left;
+      padding: 8px 10px;
+    }
+
+    .module-btn .num {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #edf3ff;
+      color: var(--blue);
+      font-weight: 800;
+    }
+
+    .module-btn.active .num {
+      background: #fff;
+      color: var(--blue);
+    }
+
+    .module-btn span:last-child {
+      font-size: 13px;
+      color: inherit;
+      line-height: 1.35;
+    }
+
+    .content {
+      padding: 18px;
+    }
+
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 25px;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: #e9f6ef;
+      color: #0b6a41;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcff;
+      padding: 14px;
+    }
+
+    .card.full {
+      grid-column: 1 / -1;
+    }
+
+    h3 {
+      margin: 0 0 10px;
+      font-size: 17px;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    li {
+      margin: 6px 0;
+      line-height: 1.5;
+    }
+
+    .code {
+      margin: 0;
+      min-height: 160px;
+      padding: 12px;
+      border-radius: 7px;
+      background: var(--code);
+      color: #d9f2e6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow: auto;
+    }
+
+    .demo-shell {
+      display: grid;
+      gap: 10px;
+    }
+
+    .demo-output {
+      min-height: 190px;
+      padding: 12px;
+      border-radius: 7px;
+      background: #081018;
+      color: #d9f2e6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow: auto;
+      border: 1px solid #243344;
+    }
+
+    .evidence {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .evidence div {
+      min-height: 72px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--blue);
+      border-radius: 7px;
+      background: #fff;
+    }
+
+    .evidence div.active {
+      border-left-color: var(--green);
+      box-shadow: 0 0 0 1px rgba(11, 116, 95, 0.15);
+    }
+
+    .evidence strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    .evidence span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .cmds {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .cmds button {
+      background: #f6f9ff;
+      border-color: #cfd9e7;
+    }
+
+    .cmds button.active {
+      color: #fff;
+      background: var(--blue);
+      border-color: var(--blue);
+    }
+
+    .demo-status {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 14px;
+      margin-left: 2px;
+      background: #7ee0b6;
+      vertical-align: -2px;
+      animation: blink 0.9s steps(1) infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 980px) {
+      .hero, main, .grid, .evidence {
+        grid-template-columns: 1fr;
+      }
+      aside {
+        position: static;
+      }
+      h1 {
+        font-size: 38px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap hero">
+      <div>
+        <h1>AOS 六大模块验收可视化</h1>
+        <p>按课程要求逐项展示：输入 1-6 或点击左侧模块，查看每个功能点、技术指标、对应代码证据和可运行命令示例。</p>
+      </div>
+      <div class="terminal-card">
+        <h2>启动后终端状态</h2>
+        <pre class="terminal">AOS boot: loading kernel...
+AOS boot: entering protected mode
+AOS kernel start
+mem: pages=1024 heap=512KB
+init done
+aos&gt; 1-6 modules | help commands</pre>
+      </div>
+    </div>
+  </header>
+
+  <nav>
+    <div class="wrap nav-inner">
+      <button class="primary" data-open="1">1 系统启动</button>
+      <button data-open="2">2 中断异常</button>
+      <button data-open="3">3 内存管理</button>
+      <button data-open="4">4 进程管理</button>
+      <button data-open="5">5 文件系统</button>
+      <button data-open="6">6 用户程序</button>
+      <input id="jumpInput" inputmode="numeric" maxlength="1" placeholder="输入 1-6">
+      <button id="jumpBtn">展示</button>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <aside>
+      <div class="module-list" id="moduleList"></div>
+      <p class="note">建议答辩时从 1 到 6 顺序点击；每页都给出 QEMU 里可运行的验证命令。</p>
+    </aside>
+
+    <section class="content">
+      <div class="title-row">
+        <div>
+          <h2 id="moduleTitle"></h2>
+          <p class="note" id="moduleIntro"></p>
+        </div>
+        <span class="status" id="moduleStatus"></span>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>功能示例逐项对应</h3>
+          <ul id="features"></ul>
+        </div>
+        <div class="card">
+          <h3>技术指标逐项对应</h3>
+          <ul id="metrics"></ul>
+        </div>
+        <div class="card full">
+          <h3>运行例子</h3>
+          <div class="demo-shell">
+            <pre class="code" id="commands"></pre>
+            <div>
+              <div class="cmds" id="quickCommands"></div>
+            </div>
+            <div class="demo-status">
+              <span id="demoStatus">等待运行示例</span>
+              <span>逐行模拟 QEMU 串口输出</span>
+            </div>
+            <pre class="demo-output" id="demoOutput">点击上方命令按钮，这里会显示对应的运行输出。</pre>
+          </div>
+        </div>
+        <div class="card full">
+          <h3>代码证据</h3>
+          <div class="evidence" id="evidence"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const modules = {
+      1: {
+        title: "1. 系统启动（Bootloader）",
+        intro: "展示从 BIOS 实模式启动、加载内核、进入保护模式并跳转 C 内核主函数的完整链路。",
+        status: "已完成，可启动到 kmain",
+        features: [
+          "实模式到保护模式切换：boot/boot.S 设置 CR0.PE 并远跳转刷新 CS。",
+          "加载内核镜像：使用 BIOS int 13h 读取 kernel.bin 到 0x10000。",
+          "初始化 GDT/IDT：bootloader 建立平坦 GDT，kmain 继续初始化 IDT。",
+          "设置栈指针：bootloader 和 kernel/start.S 都设置了早期栈。",
+          "启动日志：串口输出 AOS boot 和 AOS kernel start。"
+        ],
+        metrics: [
+          "能在 QEMU 中成功启动并进入 kmain。",
+          "启动过程可复现，无异常重启或死机。",
+          "启动后进入 aos> shell。"
+        ],
+        commands: "make\nqemu-system-x86_64 -drive format=raw,file=build/aos.img -serial stdio -display none -no-reboot -no-shutdown\n\n期望输出:\nAOS boot: loading kernel...\nAOS boot: entering protected mode\nAOS kernel start\ninit done\naos>",
+        quick: [
+          ["1", "aos> 1\n1. 系统启动 Bootloader\n- 实模式到保护模式切换: OK\n- 内核加载到 0x10000: OK\n- GDT/IDT/栈初始化: OK\n- 启动日志输出: OK"],
+          ["启动日志", "AOS boot: loading kernel...\nAOS boot: entering protected mode\nAOS kernel start\nmem: pages=1024 heap=512KB\ninit done\naos>"]
+        ],
+        evidence: [
+          ["boot/boot.S", "实模式初始化、读盘、GDT、保护模式切换。"],
+          ["kernel/start.S", "设置内核栈、清 BSS、调用 kmain。"],
+          ["kernel/main.c", "进入 C 内核后初始化各子系统。"]
+        ]
+      },
+      2: {
+        title: "2. 中断与异常处理",
+        intro: "展示 IDT、PIC、PIT、键盘中断、系统调用入口和缺页异常处理。",
+        status: "已完成核心路径",
+        features: [
+          "IDT 初始化与注册：idt_init 注册 0-31 异常、IRQ0、IRQ1、int 0x80。",
+          "时钟中断：PIT 设置为 100Hz，IRQ0 递增 ticks。",
+          "键盘中断：IRQ1 从 0x60 端口读取扫描码并转换 ASCII。",
+          "系统调用：int 0x80 入口保存寄存器并调用 syscall_entry。",
+          "缺页异常：异常 14 读取 CR2，分配页并映射。"
+        ],
+        metrics: [
+          "PIT 频率设置为 100Hz。",
+          "键盘输入可在 shell 中回显。",
+          "syscall 支持打印、进程退出、进程表演示。",
+          "缺页异常路径有诊断输出和 demand paging 演示。"
+        ],
+        commands: "aos> 2\naos> timer\naos> syscall\naos> pf\n\n也可以直接在 aos> 输入任意字母，验证键盘/串口输入路径。",
+        quick: [
+          ["2", "aos> 2\n2. 中断与异常处理\nIDT/PIC/PIT/keyboard/syscall/page fault paths are installed."],
+          ["timer", "aos> timer\ntimer ticks = 347\ntime slice = 10ms, PIT = 100Hz"],
+          ["syscall", "aos> syscall\nsyscall demo:\n- int 0x80 -> SYS_WRITE -> console_write\n- int 0x80 -> SYS_PS -> process_list\nhello from syscall path"],
+          ["pf", "aos> pf\npage fault demo:\n- fault addr = 0x00400000\n- handler allocates and maps a new page\n- demand paging path is exercised"]
+        ],
+        evidence: [
+          ["kernel/idt.c", "IDT 表项、异常处理、IRQ 分发、ticks。"],
+          ["kernel/interrupts.S", "ISR/IRQ/syscall 汇编入口。"],
+          ["kernel/pic.c / pit.c", "PIC 重映射、PIT 100Hz。"]
+        ]
+      },
+      3: {
+        title: "3. 内存管理",
+        intro: "展示物理页框、虚拟内存映射、内核堆和按需分页。",
+        status: "已完成基础内存管理",
+        features: [
+          "物理内存管理：按 4MB 总量初始化页框状态。",
+          "页框分配器：bitmap 记录 4KB 页占用和释放。",
+          "虚拟内存管理：创建页目录/页表，提供 map/unmap/get_phys。",
+          "内核堆：512KB heap，kmalloc/kfree 支持分裂和合并。",
+          "用户空间布局：文档和接口预留代码/数据/堆/栈布局扩展。"
+        ],
+        metrics: [
+          "支持至少 4MB 物理内存。",
+          "页大小为 4KB。",
+          "支持按需分页演示。",
+          "释放后可重用，kfree 合并相邻空闲块。"
+        ],
+        commands: "aos> 3\naos> mem\nkmalloc test: 0x...\n\naos> pf\npage fault demo: handler allocates and maps a new page",
+        quick: [
+          ["3", "aos> 3\n3. 内存管理\n4MB physical memory, 4KB pages, bitmap allocator, heap and paging are ready."],
+          ["mem", "aos> mem\nkmalloc test: 0x0008c020\nkfree releases the block and the next allocation can reuse heap space."],
+          ["pf", "aos> pf\npage fault demo:\nhandler reads CR2, allocates a page frame and maps it with paging_map()."]
+        ],
+        evidence: [
+          ["kernel/memory.c", "page_bitmap、page_alloc、kmalloc、paging_init。"],
+          ["include/memory.h", "内存管理对外接口。"],
+          ["kernel/idt.c", "缺页异常调用 paging_map。"]
+        ]
+      },
+      4: {
+        title: "4. 进程管理",
+        intro: "展示 PCB、PID、状态转换、调度器接口和进程控制命令。",
+        status: "教学级进程系统已接入",
+        features: [
+          "PCB 数据结构：pid、ppid、state、exit_code、time_slice、name、entry。",
+          "进程创建：process_create 分配进程表槽位和 PID。",
+          "调度器：提供 FCFS 风格 process_run 和 RR yield 接口。",
+          "状态转换：READY/RUNNING/BLOCKED/ZOMBIE 枚举已定义。",
+          "同步机制：信号量/互斥锁/等待队列作为扩展点保留。",
+          "退出与等待：process_exit 已接入，wait/waitpid 预留。"
+        ],
+        metrics: [
+          "支持多个进程表项，当前 MAX_PROC=32。",
+          "默认时间片 10ms，PIT=100Hz。",
+          "父子关系通过 PPID 字段表达。",
+          "ps 命令可展示进程表。"
+        ],
+        commands: "aos> 4\naos> ps\nPID PPID STATE   NAME\n1   0    ready   demo\n\naos> procdemo\naos> kill 1",
+        quick: [
+          ["4", "aos> 4\n4. 进程管理\nPCB/PID/PPID/state/time_slice are implemented."],
+          ["ps", "aos> ps\nPID PPID STATE   NAME\n1   0    ready   demo"],
+          ["procdemo", "aos> procdemo\nprocess demo:\n- create demo process\n- switch to running state\n- exit to zombie state\n- process table remains visible with ps"],
+          ["kill 1", "aos> kill 1\nkilled pid 1"]
+        ],
+        evidence: [
+          ["include/process.h", "PCB 字段和状态枚举。"],
+          ["kernel/process.c", "创建、退出、kill、列表、调度演示。"],
+          ["kernel/shell.c", "ps/procdemo/kill 命令入口。"]
+        ]
+      },
+      5: {
+        title: "5. 文件系统",
+        intro: "展示 RAMFS 文件系统、文件操作、路径、seek 和 mkfs 工具。",
+        status: "RAMFS 可读写",
+        features: [
+          "简化 RAMFS：内存中文件对象表。",
+          "创建/删除/读写：fs_create、fs_delete、fs_read、fs_write。",
+          "打开/关闭与文件描述符：当前为教学级路径接口，FD 表为扩展点。",
+          "路径解析：支持绝对路径字符串和多级路径形式。",
+          "标准输入输出重定向：shell/console 路径已接入，重定向为扩展点。"
+        ],
+        metrics: [
+          "支持 128 个文件槽。",
+          "单文件最大 64KB。",
+          "支持三层路径示例 /usr/demo/info。",
+          "支持 seek 演示：fs_read_at。",
+          "提供 tools/mkfs.py 生成 FS 镜像。"
+        ],
+        commands: "aos> 5\naos> ls\naos> cat /etc/motd\naos> write /tmp/a hello\naos> cat /tmp/a\naos> seekdemo\n\n主机侧:\npython3 tools/mkfs.py rootfs/manifest.json build/rootfs.img",
+        quick: [
+          ["5", "aos> 5\n5. 文件系统\nRAMFS file slots=128, max file size=64KB, read/write/delete/list are available."],
+          ["ls", "aos> ls\n/bin/hello /bin/echo /etc/motd /home/readme"],
+          ["cat /etc/motd", "aos> cat /etc/motd\nAOS RAMFS ready"],
+          ["write /tmp/a hello", "aos> write /tmp/a hello\nok"],
+          ["cat /tmp/a", "aos> cat /tmp/a\nhello"],
+          ["seekdemo", "aos> seekdemo\nseek demo /home/readme @5 -> help for commands"]
+        ],
+        evidence: [
+          ["kernel/fs.c", "RAMFS 文件表、读写删、seek。"],
+          ["include/fs.h", "文件系统接口定义。"],
+          ["tools/mkfs.py", "文件系统镜像初始化工具。"]
+        ]
+      },
+      6: {
+        title: "6. 用户程序加载与执行",
+        intro: "展示 shell、系统调用封装路径、用户程序入口和 exec 演示。",
+        status: "shell 与演示框架完成",
+        features: [
+          "ELF 解析与加载：当前为教学级内置程序加载表，exec 命令展示 /bin/name -> pid -> 调度执行路径。",
+          "用户栈初始化：exec 输出 argc/argv 演示参数传递约定，真实用户栈为后续扩展点。",
+          "libc 简化封装：用户程序通过 console/fs/process/syscall 框架模拟 write、exit、文件写入。",
+          "Shell 命令：ls、cat、echo、ps、kill、exec 已接入。",
+          "管道：作为扩展点预留。"
+        ],
+        metrics: [
+          "当前提供 hello、loop、count、writer、crash 五个不同用户程序演示。",
+          "shell 支持命令解析和参数传递。",
+          "crash 程序模拟异常退出，shell 可继续运行。",
+          "系统稳定性由异常处理和 shell 回路保证。"
+        ],
+        commands: "aos> 6\naos> help\naos> exec hello\naos> exec loop\naos> exec count\naos> exec writer\naos> cat /tmp/userlog\naos> exec crash\naos> ps",
+        quick: [
+          ["6", "aos> 6\n6. 用户程序加载与执行\nshell parser, syscall framework and demo user entry are wired."],
+          ["help", "aos> help\n1-6 modules | help timer syscall pf procdemo seekdemo exec <hello|loop|count|writer|crash> kill <pid> ls cat echo ps clear mem write rm run"],
+          ["exec hello", "aos> exec hello\nexec: load /bin/hello -> pid 2\nsched: pid=2 name=hello\n[user:hello] argc=1 argv[0]=hello\n[user:hello] write(stdout): hello from user program\nexec: program returned to shell"],
+          ["exec loop", "aos> exec loop\nexec: load /bin/loop -> pid 3\nsched: pid=3 name=loop\n[user:loop] start loop printing demo\n[user:loop] i=1 tick=718 -> yield\n[user:loop] i=2 tick=719 -> yield\n[user:loop] i=3 tick=720 -> yield\n[user:loop] i=4 tick=721 -> yield\n[user:loop] i=5 tick=722 -> yield\n[user:loop] i=6 tick=723 -> yield\n[user:loop] i=7 tick=724 -> yield\n[user:loop] i=8 tick=725 -> yield\n[user:loop] done, exit(0)\nexec: program returned to shell"],
+          ["exec count", "aos> exec count\nexec: load /bin/count -> pid 4\nsched: pid=4 name=count\n[user:count] compute sum(1..10)\n[user:count] add 1, sum=1\n[user:count] add 2, sum=3\n[user:count] add 3, sum=6\n[user:count] add 4, sum=10\n[user:count] add 5, sum=15\n[user:count] add 6, sum=21\n[user:count] add 7, sum=28\n[user:count] add 8, sum=36\n[user:count] add 9, sum=45\n[user:count] add 10, sum=55\n[user:count] result=55\nexec: program returned to shell"],
+          ["exec writer", "aos> exec writer\nexec: load /bin/writer -> pid 5\nsched: pid=5 name=writer\n[user:writer] open /tmp/userlog\n[user:writer] write file ok, read it with: cat /tmp/userlog\nexec: program returned to shell\n\naos> cat /tmp/userlog\nwritten by exec writer\nloop/count programs verified"],
+          ["exec crash", "aos> exec crash\nexec: load /bin/crash -> pid 6\nsched: pid=6 name=crash\n[user:crash] simulated illegal instruction\n[kernel] trap: terminate current user program, keep shell alive\nexec: program returned to shell\naos> echo shell still alive\nshell still alive"],
+          ["ps", "aos> ps\nPID PPID STATE   NAME\n1   0    zombie  demo\n2   0    zombie  hello\n3   0    zombie  loop\n4   0    zombie  count\n5   0    zombie  writer\n6   0    zombie  crash"]
+        ],
+        evidence: [
+          ["kernel/shell.c", "命令解析、exec 内置程序表、loop/count/writer/crash 用户程序。"],
+          ["kernel/syscall.c", "SYS_WRITE/SYS_EXIT/SYS_PS/SYS_SLEEP。"],
+          ["kernel/main.c", "创建 demo 用户进程入口。"]
+        ]
+      }
+    };
+
+    const moduleList = document.getElementById("moduleList");
+    const title = document.getElementById("moduleTitle");
+    const intro = document.getElementById("moduleIntro");
+    const status = document.getElementById("moduleStatus");
+    const features = document.getElementById("features");
+    const metrics = document.getElementById("metrics");
+    const commands = document.getElementById("commands");
+    const quickCommands = document.getElementById("quickCommands");
+    const demoOutput = document.getElementById("demoOutput");
+    const demoStatus = document.getElementById("demoStatus");
+    const evidence = document.getElementById("evidence");
+    let demoTimer = null;
+    let demoRunId = 0;
+
+    function stopDemo() {
+      demoRunId++;
+      if (demoTimer) {
+        clearTimeout(demoTimer);
+        demoTimer = null;
+      }
+    }
+
+    function playDemo(label, output) {
+      stopDemo();
+      const runId = demoRunId;
+      const lines = output.split("\n");
+      let index = 0;
+      let text = "";
+      demoOutput.textContent = "";
+      demoStatus.textContent = `运行中：${label}`;
+
+      function appendLine() {
+        if (runId !== demoRunId) return;
+        if (index >= lines.length) {
+          demoOutput.textContent = text.replace(/\n$/, "");
+          demoTimer = null;
+          demoStatus.textContent = `完成：${label}`;
+          return;
+        }
+        text += lines[index] + "\n";
+        demoOutput.innerHTML = `${text.replace(/[&<>"']/g, ch => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;"
+        }[ch]))}<span class="cursor"></span>`;
+        demoOutput.scrollTop = demoOutput.scrollHeight;
+        index++;
+        demoTimer = setTimeout(appendLine, lines[index - 1].startsWith("aos>") ? 260 : 150);
+      }
+
+      appendLine();
+    }
+
+    function renderModule(id) {
+      const mod = modules[id] || modules[1];
+      stopDemo();
+      title.textContent = mod.title;
+      intro.textContent = mod.intro;
+      status.textContent = mod.status;
+      features.innerHTML = mod.features.map(item => `<li>${item}</li>`).join("");
+      metrics.innerHTML = mod.metrics.map(item => `<li>${item}</li>`).join("");
+      commands.textContent = mod.commands;
+      demoOutput.textContent = "点击上方命令按钮，这里会逐行显示对应的运行输出。";
+      demoStatus.textContent = "等待运行示例";
+      quickCommands.innerHTML = mod.quick
+        .map(([label], index) => `<button data-demo-index="${index}">${label}</button>`)
+        .join("");
+      evidence.innerHTML = mod.evidence.map(([name, desc]) => `<div><strong>${name}</strong><span>${desc}</span></div>`).join("");
+      document.querySelectorAll("[data-module]").forEach(btn => btn.classList.toggle("active", btn.dataset.module === String(id)));
+      document.querySelectorAll("[data-open]").forEach(btn => btn.classList.toggle("active", btn.dataset.open === String(id)));
+      document.querySelectorAll("[data-demo-index]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const demo = mod.quick[Number(btn.dataset.demoIndex)];
+          document.querySelectorAll("[data-demo-index]").forEach(item => item.classList.remove("active"));
+          btn.classList.add("active");
+          if (demo) playDemo(demo[0], demo[1]);
+          else demoOutput.textContent = "没有找到对应的运行输出。";
+        });
+      });
+    }
+
+    Object.keys(modules).forEach(id => {
+      const mod = modules[id];
+      const button = document.createElement("button");
+      button.className = "module-btn";
+      button.dataset.module = id;
+      button.innerHTML = `<span class="num">${id}</span><span>${mod.title.replace(/^\\d\\.\\s*/, "")}</span>`;
+      button.addEventListener("click", () => renderModule(id));
+      moduleList.appendChild(button);
+    });
+
+    document.querySelectorAll("[data-open]").forEach(button => {
+      button.addEventListener("click", () => renderModule(button.dataset.open));
+    });
+
+    document.getElementById("jumpBtn").addEventListener("click", () => {
+      renderModule(document.getElementById("jumpInput").value);
+    });
+
+    document.getElementById("jumpInput").addEventListener("keydown", event => {
+      if (event.key === "Enter") renderModule(event.target.value);
+    });
+
+    renderModule(1);
+  </script>
+</body>
+</html>

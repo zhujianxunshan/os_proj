@@ -1,0 +1,339 @@
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\geometry{margin=2.2cm}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{AOS 教学型 x86 内核}
+\rhead{模块说明与整体流程}
+\cfoot{\thepage}
+\setlength{\headheight}{15pt}
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.8em}{}
+\setlist[itemize]{leftmargin=1.6em,itemsep=0.25em,topsep=0.25em}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\title{AOS 教学型 x86 内核：代码模块说明与整体流程}
+\author{Codex 生成}
+\date{2026-06-14}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{项目概述}
+AOS 是一个面向课程展示的 32 位 x86 教学内核。目标不是做完整工业级操作系统，而是把启动、保护模式切换、内存管理、中断处理、文件系统和 shell 交互串成一个可运行闭环，并能在 QEMU 中稳定启动、可演示、可讲解。
+
+当前仓库里已经形成一条完整路径：bootloader 把内核装入内存并跳入保护模式，内核初始化中断、时钟、键盘、内存、分页、RAMFS 和进程表，最后进入 shell，支持基本命令交互。
+
+\section{整体流程}
+系统执行顺序如下：
+\begin{enumerate}
+  \item BIOS 从磁盘读取 boot sector 到 0x7c00。
+  \item boot sector 初始化串口并输出启动日志。
+  \item boot sector 使用 \code{int 13h} 读取内核镜像到 0x10000。
+  \item boot sector 安装平坦 GDT，切换到 32 位保护模式。
+  \item 跳转到 \code{kernel/start.S} 的入口，设置栈并清 BSS。
+  \item 进入 \code{kmain()}，初始化控制台、中断、PIC、PIT、系统调用、内存、分页、RAMFS 和进程系统。
+  \item 创建 demo 进程，启动 shell，等待键盘输入。
+\end{enumerate}
+
+对应的可视化页面位于 \href{../docs/visualization.html}{docs/visualization.html}。
+
+\section{启动模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{boot/boot.S}
+  \item \code{boot/linker.ld}
+  \item \code{kernel/start.S}
+  \item \code{kernel/linker.ld}
+  \item \code{tools/mkimage.py}
+\end{itemize}
+
+\subsection{加入了什么代码}
+启动模块负责把系统从 BIOS 世界带入内核世界。
+\begin{itemize}
+  \item 实模式初始化：清寄存器、设置段寄存器和栈指针。
+  \item 串口初始化：打开 COM1，便于在 QEMU 的 \code{-serial stdio} 中观察日志。
+  \item 启动日志：打印 \code{AOS boot: loading kernel...} 和 \code{AOS boot: entering protected mode}。
+  \item 磁盘读取：使用 BIOS \code{int 13h} 读取内核扇区。
+  \item GDT 安装：构造代码段和数据段描述符，建立平坦内存模型。
+  \item 保护模式切换：置位 CR0.PE 并远跳转到 32 位入口。
+\end{itemize}
+
+\code{kernel/start.S} 负责内核入口的 C 运行环境准备：
+\begin{itemize}
+  \item 固定内核栈到 0x90000。
+  \item 清空 \code{.bss}，确保全局未初始化变量归零。
+  \item 调用 \code{kmain()}。
+\end{itemize}
+
+\code{tools/mkimage.py} 负责把 \code{boot.bin} 和 \code{kernel.bin} 拼成最终磁盘镜像 \code{aos.img}。
+
+\section{构建系统}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{Makefile}
+  \item \code{README.md}
+\end{itemize}
+
+\subsection{加入了什么代码}
+构建系统使用 clang + lld 直接生成 32 位 freestanding 内核：
+\begin{itemize}
+  \item \code{clang --target=i386-elf -m32 -march=i386} 编译 C 文件。
+  \item \code{lld -m elf_i386} 链接 ELF。
+  \item \code{llvm-objcopy} 转成平坦二进制。
+  \item \code{make run} 启动 QEMU，串口输出重定向到终端。
+\end{itemize}
+
+\subsection{为什么这么做}
+这样做的好处是构建链路短，而且不依赖交叉编译器安装包。只要本机有 LLVM 工具链，就能构建和运行。
+
+\section{控制台输出模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/console.h}
+  \item \code{kernel/console.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+控制台模块提供两个输出通道：VGA 文本模式和串口 COM1。
+\begin{itemize}
+  \item \code{console_putc} 输出单字符。
+  \item \code{console_write} 输出字符串。
+  \item \code{console_write_hex} 和 \code{console_write_dec} 输出数值。
+  \item \code{console_clear} 清屏。
+\end{itemize}
+
+\subsection{作用}
+这是全系统的日志基础。启动阶段、异常处理、内存初始化、shell 命令输出都依赖它。
+
+\section{中断与异常模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/idt.h}
+  \item \code{include/pic.h}
+  \item \code{include/pit.h}
+  \item \code{kernel/idt.c}
+  \item \code{kernel/interrupts.S}
+  \item \code{kernel/pic.c}
+  \item \code{kernel/pit.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+这部分是内核能“响应事件”的基础。
+\begin{itemize}
+  \item 在 \code{kernel/interrupts.S} 中为 0--31 号异常、IRQ0、IRQ1、syscall 建立汇编入口。
+  \item 使用统一的寄存器保存和恢复流程，把上下文传给 C 处理函数。
+  \item \code{idt.c} 建立 IDT 表并通过 \code{lidt} 装载。
+  \item \code{pic.c} 把主从 PIC 重映射到 0x20--0x2f，避免和 CPU 异常冲突。
+  \item \code{pit.c} 把系统定时器设置为 100Hz。
+\end{itemize}
+
+\subsection{异常处理}
+\code{isr_handler} 会打印异常号、错误码、EIP 和 CS。对于缺页异常 14，会读取 CR2，打印访问地址，并演示按需映射一页。
+
+\subsection{意义}
+这让内核不再是“只能启动”的程序，而是能对异常和硬件中断作出反应。时钟中断和键盘中断也为后续进程调度和 shell 输入提供基础。
+
+\section{键盘输入模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/keyboard.h}
+  \item \code{kernel/keyboard.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+\begin{itemize}
+  \item 直接读取端口 0x60 的扫描码。
+  \item 识别 shift 按下和释放。
+  \item 将部分扫描码转换为 ASCII。
+  \item 使用环形缓冲区存储输入字符。
+  \item 提供 \code{keyboard_getchar()} 给 shell 使用。
+\end{itemize}
+
+\subsection{作用}
+shell 的所有输入都来自这里。它把硬件中断和上层交互连接起来。
+
+\section{内存管理模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/memory.h}
+  \item \code{kernel/memory.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+这部分是项目里最核心的系统能力之一。
+\begin{itemize}
+  \item 用位图管理 4MB 物理内存的页框。
+  \item 页大小固定为 4KB。
+  \item \code{page_alloc} / \code{page_free} 管理物理页。
+  \item 用简单链表实现内核堆：\code{kmalloc} / \code{kfree}。
+  \item 初始化页目录和第一个页表，建立低 4MB 恒等映射。
+  \item 通过写 CR3 和 CR0 开启分页。
+  \item 提供 \code{paging_map}、\code{paging_unmap}、\code{paging_get_phys}。
+\end{itemize}
+
+\subsection{实现思路}
+物理页框分配器很直接：位图中 0 表示空闲，1 表示占用。堆分配器使用块头链表，足够支撑教学型内核和 RAMFS 文件缓冲区。
+
+\subsection{与缺页异常的关系}
+页异常处理会在需要时分配并映射新页，这让系统具备了“按需分页”的演示能力。
+
+\section{进程管理模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/process.h}
+  \item \code{kernel/process.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+\begin{itemize}
+  \item 定义 PCB 结构 \code{proc_t}。
+  \item 保存 pid、ppid、状态、退出码、时间片、名称和入口函数指针。
+  \item 定义进程状态：unused、ready、running、blocked、zombie。
+  \item \code{process_create} 创建进程。
+  \item \code{process_list} 打印进程表。
+  \item \code{process_exit} 标记僵尸进程。
+  \item \code{process_run} 提供一个教学演示调度入口。
+\end{itemize}
+
+\subsection{现状说明}
+这套实现保留了进程管理的核心接口，但还不是完整的上下文切换和真正的 fork/exec/wait 实现。它的目标是把 PCB、状态转移、调度和父子关系这几个概念清晰地展示出来。
+
+\section{文件系统模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/fs.h}
+  \item \code{kernel/fs.c}
+  \item \code{tools/mkfs.py}
+  \item \code{rootfs/manifest.json}
+\end{itemize}
+
+\subsection{加入了什么代码}
+文件系统实现的是一个 RAMFS 风格的简化文件系统。
+\begin{itemize}
+  \item 最多支持 128 个文件。
+  \item 单文件最大 64KB。
+  \item 文件内容使用 \code{kmalloc} 动态分配。
+  \item 支持 create、read、write、delete、list。
+  \item 初始化时预置了 \code{/bin/hello}、\code{/bin/echo}、\code{/etc/motd}、\code{/home/readme} 等文件。
+\end{itemize}
+
+\subsection{mkfs 工具}
+\code{tools/mkfs.py} 根据 \code{rootfs/manifest.json} 生成简化的文件系统镜像，便于后续扩展出外部 rootfs 的加载方式。
+
+\subsection{意义}
+它让 shell 可以直接访问文件，支持 \code{ls}、\code{cat}、\code{write}、\code{rm} 这些课程展示里最常用的命令。
+
+\section{系统调用模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/syscall.h}
+  \item \code{kernel/syscall.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+\begin{itemize}
+  \item 定义 syscall 编号：write、exit、fork、exec、ps、sleep。
+  \item 通过 \code{int 0x80} 进入内核。
+  \item 在 \code{syscall_dispatch} 中根据编号转发到不同服务。
+\end{itemize}
+
+\subsection{现状}
+当前重点实现的是打印、退出、进程表和 sleep 演示。fork/exec 是预留接口，后续可以在这个基础上继续补全。
+
+\section{Shell 模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/shell.h}
+  \item \code{kernel/shell.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+\begin{itemize}
+  \item 读取键盘输入组成命令行。
+  \item 支持退格和回车。
+  \item 解析并执行内建命令：\code{help}、\code{ls}、\code{cat}、\code{echo}、\code{write}、\code{rm}、\code{ps}、\code{mem}、\code{clear}、\code{run}。
+  \item 调用文件系统、进程管理和内存管理模块完成命令行为。
+\end{itemize}
+
+\subsection{为什么重要}
+shell 是整套系统的最终交互面。如果没有 shell，前面所有模块都只能在日志里看见，无法形成完整演示闭环。
+
+\section{工具函数模块}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{include/types.h}
+  \item \code{include/io.h}
+  \item \code{include/util.h}
+  \item \code{kernel/util.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+由于这是 freestanding 环境，不能使用标准库，因此自己补了基础能力：
+\begin{itemize}
+  \item 固定宽度整数类型。
+  \item 端口 I/O。
+  \item 字符串和内存操作函数。
+  \item 简单字符串转整数。
+\end{itemize}
+
+\section{内核主入口}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{kernel/main.c}
+\end{itemize}
+
+\subsection{加入了什么代码}
+\code{kmain()} 是所有模块的总入口，负责按顺序完成初始化：
+\begin{itemize}
+  \item 控制台初始化。
+  \item IDT / PIC / PIT 初始化。
+  \item 系统调用初始化。
+  \item 内存与分页初始化。
+  \item 文件系统初始化。
+  \item 进程初始化并创建 demo 进程。
+  \item 启动 shell。
+\end{itemize}
+
+\section{可视化页面}
+\subsection{新增文件}
+\begin{itemize}
+  \item \code{docs/visualization.html}
+\end{itemize}
+
+\subsection{加入了什么代码}
+这是一个独立的静态网页，不依赖前端框架。
+\begin{itemize}
+  \item 顶部显示真实启动日志。
+  \item 启动管线展示系统从 BIOS 到 shell 的完整路径。
+  \item 模块关系图按启动层、内核基础设施、上层服务划分。
+  \item 内存页视图展示 4MB 空间布局比例。
+  \item 进程表和 RAMFS 目录树用于答辩展示。
+  \item Shell 演示区模拟常用命令的输出。
+\end{itemize}
+
+\section{当前已实现与后续扩展}
+当前已完成的主要模块有：启动、异常与中断、内存、进程、文件系统、系统调用、shell 和可视化展示。后续如果要继续扩展，可以重点补齐：
+\begin{itemize}
+  \item 真正的 ELF 用户程序加载。
+  \item 用户态和内核态隔离。
+  \item fork / exec / wait 的完整进程语义。
+  \item 更完整的管道和重定向。
+  \item 更接近真实课程测试用例的文件系统接口。
+\end{itemize}
+
+\section{结语}
+这份代码的重点不是单点技巧，而是把一个小型操作系统的主干链路完整搭出来。每个模块都不是孤立存在的：boot 负责把系统拉起来，中断让系统能响应事件，内存和进程让系统能运行动态对象，文件系统和 shell 让系统能交互。整体上，它已经足够支撑课程答辩时“从零实现一个简化 OS 内核”的展示目标。
+
+\end{document}
